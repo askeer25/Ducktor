@@ -18,6 +18,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { fileURLToPath } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
 // Characters of .duck/config.md passed through as-is. 1,000 holds the template and a few dozen
@@ -147,13 +148,23 @@ function buildContext(project) {
   return parts.join('\n\n');
 }
 
+function toLocalPath(p) {
+  if (typeof p !== 'string' || !p) return '';
+  if (p.startsWith('file://')) {
+    try { return fileURLToPath(p); } catch (err) { return ''; }
+  }
+  return p;
+}
+
 function sessionStart() {
   const input = readInput();
-  // Claude Code sets CLAUDE_PROJECT_DIR; Claude Code and Codex send cwd; Cursor sends workspace_roots.
+  // Claude Code sets CLAUDE_PROJECT_DIR; Claude Code and Codex send cwd; Cursor sends workspace_roots;
+  // Antigravity sends workspacePaths (plain paths or file:// URIs) and cwd.
   const roots = Array.isArray(input.workspace_roots) ? input.workspace_roots : [];
+  const agyRoots = Array.isArray(input.workspacePaths) ? input.workspacePaths : [];
   // Claude Code's project root first: after `cd paper` the hook input's cwd moves, and a
   // hook rerun on compact, clear or resume would read paper/.duck/ instead.
-  const project = [process.env.CLAUDE_PROJECT_DIR, input.cwd, roots[0]]
+  const project = [process.env.CLAUDE_PROJECT_DIR, toLocalPath(agyRoots[0]), toLocalPath(input.cwd), toLocalPath(roots[0])]
     .find((p) => typeof p === 'string' && p);
   return buildContext(project || process.cwd());
 }
@@ -596,7 +607,7 @@ function main(command) {
   }
   let context = '';
   try {
-    if (command === 'session-start') {
+    if (command === 'session-start' || command === 'agy-session-start') {
       pruneCheckpoint(checkpointDir());
       context = sessionStart();
     }
@@ -604,12 +615,15 @@ function main(command) {
     context = `Ducktor 插件根目录：${ROOT}\n\n（开场脚本出错，常驻规则这次没加载：${err.message}）`;
   }
   if (!context) return;
-  // Claude Code and Codex read hookSpecificOutput; Cursor reads additional_context.
+  // Claude Code and Codex read hookSpecificOutput; Cursor reads additional_context;
+  // Antigravity reads injectSteps[].systemMessage.systemMessage.
   // Print only the one the host reads: Claude Code would inject both, twice.
   // writeSync, because an async pipe write can be lost when the process exits right after it.
-  const output = process.env.CURSOR_PLUGIN_ROOT
-    ? { additional_context: context }
-    : { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } };
+  const output = command === 'agy-session-start'
+    ? { injectSteps: [{ systemMessage: { systemMessage: context } }] }
+    : process.env.CURSOR_PLUGIN_ROOT
+      ? { additional_context: context }
+      : { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } };
   fs.writeSync(1, JSON.stringify(output));
 }
 

@@ -21,6 +21,7 @@ Ducktor 比 ponytail 多一个约束：命令要读 `library/` 里的原技能�
 | Claude Code | 一 | `.claude-plugin/`、`hooks/claude-codex-hooks.json`、`skills/` | 2.1.303，Sonnet，`--plugin-dir` 加载：两套端到端流程（`docs/testing.md`）跑了全部 14 条命令，开关三档，hook 注入，读插件文件的放行 hook。从 GitHub 安装：在隔离的配置目录里装成功，没在这份安装上跑流程 |
 | Codex | 一 | `.codex-plugin/`、`.agents/plugins/marketplace.json`、同一份 hooks 文件、`skills/*/agents/openai.yaml` | 0.163.0，默认模型，本地路径安装：同上的流程和命令。从 GitHub 安装：同上，装成功，没跑流程 |
 | Cursor | 一 | `.cursor-plugin/plugin.json`、`hooks/hooks-cursor.json`；`bin/duck.js` 在有 `CURSOR_PLUGIN_ROOT` 时输出 `additional_context` | 未实测 |
+| Antigravity | 一 | `.antigravity-plugin/plugin.json`、根目录 `hooks.json`；`bin/duck.js agy-session-start` 输出 `injectSteps` | 未实测 |
 | Gemini CLI | 二 | `gemini-extension.json`（`contextFileName: AGENTS.md`）、`skills/` | 未实测 |
 | Qwen Code | 二 | 同 Gemini CLI 的扩展文件 | 未实测 |
 | CodeBuddy | 一 | 直接读 Claude Code 的清单（ponytail 的文档这么写） | 未实测 |
@@ -42,6 +43,11 @@ Ducktor 比 ponytail 多一个约束：命令要读 `library/` 里的原技能�
 **Cursor**
 - Cursor 的 hook 格式和 Claude Code 不同：`version: 1`、小写的 `sessionStart`、相对路径的命令，输出字段是 `additional_context`。`bin/duck.js` 看到 `CURSOR_PLUGIN_ROOT` 就只输出这个字段（Claude Code 会把两种字段都读进去，所以不能同时输出）。
 - Cursor 读不读得到插件目录以外的项目文件、要不要放行，没测过。
+
+**Antigravity**
+- 改动目的：在不修改上游 `skills/` 和 `rules/` 内容的前提下，让 Ducktor 以原生插件方式在 Antigravity 中运行，支持按项目 `.duck/config.md` 开关动态注入常驻规则。
+- 适配改动：新增 `.antigravity-plugin/plugin.json` 清单和根目录 `hooks.json`（不会和 Gemini CLI 自动加载的 `hooks/hooks.json` 冲突）；在 `bin/duck.js` 中增加 `agy-session-start` 分支，读取 `workspacePaths` / `cwd` 并按 Antigravity 的 protojson 协议输出 `injectSteps[].systemMessage.systemMessage`；新增 `scripts/install-agy.js` 安装脚本。
+- `rules/` 目录冲突实测：通过 Antigravity Language Server 的 `GetAllPlugins` 实测确认，若将原仓库的 `rules/` 直接放入插件目录，Antigravity 会把其中的 5 个 `.md` 文件（`agents-header.md`、`checkpoint.md`、`command-basics.md`、`core.md`、`idle.md`）全部作为常驻规则自动加载。因此 `scripts/install-agy.js` 在安装副本中将 `rules/` 隔离为 `duck-rules/` 并同步改写安装副本里的 3 处路径引用，使源仓库与上游保持一致。
 
 **Gemini CLI、Qwen Code**
 - 扩展清单把 `AGENTS.md` 设成固定说明。Gemini CLI 会自动加载扩展里的 `hooks/hooks.json`，所以我们的 hooks 文件故意不叫这个名字，免得把给 Claude Code 写的 hook 也加载进去。

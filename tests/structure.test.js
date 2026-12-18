@@ -83,11 +83,14 @@ test('manifests parse, agree on name and version, and point at real files', () =
   const claude = json('.claude-plugin/plugin.json');
   const codex = json('.codex-plugin/plugin.json');
   const cursor = json('.cursor-plugin/plugin.json');
+  const antigravity = json('.antigravity-plugin/plugin.json');
   const gemini = json('gemini-extension.json');
   const pkg = json('package.json');
-  for (const m of [codex, cursor, gemini]) assert.equal(m.name, claude.name);
-  for (const m of [codex, cursor, gemini, pkg]) assert.equal(m.version, claude.version);
+  for (const m of [codex, cursor, antigravity, gemini]) assert.equal(m.name, claude.name);
+  for (const m of [codex, cursor, antigravity, gemini, pkg]) assert.equal(m.version, claude.version);
   for (const m of [claude, codex, cursor]) assert.ok(fs.existsSync(path.join(ROOT, m.hooks)), m.hooks);
+  assert.ok(fs.existsSync(path.join(ROOT, 'hooks.json')));
+  if (antigravity.logo) assert.ok(fs.existsSync(path.join(ROOT, antigravity.logo)), antigravity.logo);
   assert.ok(fs.existsSync(path.join(ROOT, gemini.contextFileName)));
   assert.equal(json('.claude-plugin/marketplace.json').plugins[0].name, claude.name);
   assert.equal(json('.agents/plugins/marketplace.json').plugins[0].name, codex.name);
@@ -103,6 +106,9 @@ test('hook commands use no shell syntax that differs between sh, PowerShell and 
     for (const entry of event) {
       for (const hook of entry.hooks) assert.doesNotMatch(hook.command, /[$%^!&`]|\$\{/, hook.command);
     }
+  }
+  for (const entry of Object.values(json('hooks.json'))) {
+    for (const hook of entry.SessionStart || []) assert.doesNotMatch(hook.command, /[$%^!&`]|\$\{/, hook.command);
   }
 });
 

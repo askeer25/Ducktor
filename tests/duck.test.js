@@ -294,6 +294,20 @@ test('Cursor gets additional_context only', () => {
   assert.match(out.additional_context, /没在这个项目开启/);
 });
 
+test('Antigravity gets injectSteps with systemMessage', () => {
+  const dir = project({ '.duck/config.md': '开关：on\n' });
+  const run = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'duck.js'), 'agy-session-start'], {
+    input: JSON.stringify({ workspacePaths: [dir], hookEventName: 'SessionStart' }),
+    env: { PATH: process.env.PATH, CLAUDE_PLUGIN_DATA: project() },
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout);
+  assert.deepEqual(Object.keys(out), ['injectSteps']);
+  assert.equal(out.injectSteps.length, 1);
+  assert.match(out.injectSteps[0].systemMessage.systemMessage, /# Ducktor 常驻规则/);
+});
+
 test('PreToolUse hook allows reads inside the plugin root only', () => {
   const allow = (file) => {
     const run = runHook('PreToolUse', { CLAUDE_PLUGIN_ROOT: ROOT }, JSON.stringify({ tool_name: 'Read', tool_input: file }));

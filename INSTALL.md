@@ -35,6 +35,16 @@ codex plugin add duck@ducktor
 - **卸载**：`codex plugin remove duck@ducktor`，`codex plugin marketplace remove ducktor`。
 - **本地试改过的版本**：`codex plugin marketplace add <本仓库路径>`，再 `codex plugin add duck@ducktor`。Codex 会把整个目录拷进缓存，改了要重新 add。
 
+## Antigravity
+
+在本仓库根目录运行安装脚本（需要 Node.js 18 以上）：
+
+```
+node scripts/install-agy.js
+```
+
+脚本会把插件安装到 `~/.gemini/config/plugins/ducktor`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\ducktor`），并在安装副本中把 `rules/` 隔离为 `duck-rules/`，避免 Antigravity 自动把 `rules/*.md` 当作常驻规则全量加载；原仓库里的 `rules/` 和 `skills/` 保持与上游一致。装好后在项目里开新会话，敲 `/duck` 看菜单，敲 `/duck on` 开启常驻规则。
+
 ## 其他 agent
 
 Cursor、Gemini CLI、Qwen Code 有适配文件，但还没在本机实测过；只读 `AGENTS.md` 的 agent 能用常驻规则。具体看 [`docs/agent-portability.md`](docs/agent-portability.md)。
